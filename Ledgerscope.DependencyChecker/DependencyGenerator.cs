@@ -10,11 +10,17 @@ using Microsoft.CodeAnalysis.Text;
 namespace Ledgerscope.DependencyChecker
 {
 	[Generator]
-	public class DependencyGenerator
+	public class DependencyGenerator : IIncrementalGenerator
 	{
-        public void Execute(GeneratorExecutionContext context)
+        public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            StringBuilder sb = new StringBuilder($@"
+            context.RegisterPostInitializationOutput((i) => i.AddSource("Dependency.g.cs", attributeText));
+
+            var references = context.MetadataReferencesProvider.Collect();
+
+            context.RegisterSourceOutput(references, (spc, allReferences) =>
+            {
+                StringBuilder sb = new StringBuilder($@"
 namespace NuGetDependencies
 {{
     using System;
@@ -28,43 +34,44 @@ namespace NuGetDependencies
             {{
 ");
 
-            HashSet<string> includedIds = new HashSet<string>();
+                HashSet<string> includedIds = new HashSet<string>();
 
-            //XNamespace nugetNamespace = XNamespace.Get("http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd");
-            foreach (MetadataReference item in context.Compilation.References)
-            {
-                FileInfo fileInfo = new FileInfo(item.Display);
-                DirectoryInfo directory = fileInfo.Directory;
-
-                while ((directory = directory.Parent) != null)
+                //XNamespace nugetNamespace = XNamespace.Get("http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd");
+                foreach (MetadataReference item in allReferences)
                 {
-                    List<FileInfo> files = directory.EnumerateFiles("*.nuspec").ToList();
-                    if (files.Any())
+                    FileInfo fileInfo = new FileInfo(item.Display);
+                    DirectoryInfo directory = fileInfo.Directory;
+
+                    while ((directory = directory.Parent) != null)
                     {
-                        FileInfo file = files.First();
-                        XElement xmlFile = XElement.Load(file.FullName);
-                        XNamespace nugetNamespace = xmlFile.GetDefaultNamespace();
-
-                        xmlFile = xmlFile.Element(nugetNamespace + "metadata");
-                        string title = xmlFile.Element(nugetNamespace + "id")?.Value;
-
-                        if (includedIds.Add(title))
+                        List<FileInfo> files = directory.EnumerateFiles("*.nuspec").ToList();
+                        if (files.Any())
                         {
-                            string license = xmlFile.Element(nugetNamespace + "license")?.Value;
-                            string licenseUrl = xmlFile.Element(nugetNamespace + "licenseUrl")?.Value;
-                            string copyright = xmlFile.Element(nugetNamespace + "copyright")?.Value;
+                            FileInfo file = files.First();
+                            XElement xmlFile = XElement.Load(file.FullName);
+                            XNamespace nugetNamespace = xmlFile.GetDefaultNamespace();
 
-                            sb.AppendLine($@"yield return new NuGetDependency(""{title}"",""{license}"",""{licenseUrl}"",""{copyright}"");");
+                            xmlFile = xmlFile.Element(nugetNamespace + "metadata");
+                            string title = xmlFile.Element(nugetNamespace + "id")?.Value;
+
+                            if (includedIds.Add(title))
+                            {
+                                string license = xmlFile.Element(nugetNamespace + "license")?.Value;
+                                string licenseUrl = xmlFile.Element(nugetNamespace + "licenseUrl")?.Value;
+                                string copyright = xmlFile.Element(nugetNamespace + "copyright")?.Value;
+
+                                sb.AppendLine($@"yield return new NuGetDependency(""{title}"",""{license}"",""{licenseUrl}"",""{copyright}"");");
+                            }
+
+                            break;
                         }
-
-                        break;
                     }
                 }
-            }
 
-            sb.Append("} } } }");
+                sb.Append("} } } }");
 
-            context.AddSource($"Dependencies.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+                spc.AddSource($"Dependencies.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+            });
         }
 
         private const string attributeText = @"
@@ -88,10 +95,5 @@ namespace NuGetDependencies
     }
 }
 ";
-
-        public void Initialize(GeneratorInitializationContext context)
-        {
-            context.RegisterForPostInitialization((i) => i.AddSource("Dependency.g.cs", attributeText));
-        }
-    }
+	}
 }
