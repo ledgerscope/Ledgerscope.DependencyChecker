@@ -13,6 +13,8 @@ pool:
 variables:
 - name: buildConfiguration
   value: 'Release'
+- name: Version
+  value: 1.0.$(Build.BuildId)
 
 steps:
   - task: DotNetCoreCLI@2
