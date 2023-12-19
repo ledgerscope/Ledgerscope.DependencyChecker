@@ -26,7 +26,7 @@ namespace NuGetDependencies
     using System;
     using System.Collections.Generic;
 
-    public partial class NuGetDependency
+    internal partial class NuGetDependency
     {{
         public static IEnumerable<NuGetDependency> AllDependencies
         {{
@@ -78,7 +78,7 @@ namespace NuGetDependencies
 using System;
 namespace NuGetDependencies
 {
-    public partial class NuGetDependency
+    internal partial class NuGetDependency
     {
         public string Name {get; }
         public string License {get; }

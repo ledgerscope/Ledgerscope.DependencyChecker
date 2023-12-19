@@ -12,6 +12,8 @@
 	<PropertyGroup>
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 		<Version>2023.2.23.1</Version>
+
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
 	</PropertyGroup>
 
 	<ItemGroup>
